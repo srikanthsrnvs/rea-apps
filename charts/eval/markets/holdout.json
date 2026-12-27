@@ -1,0 +1,12 @@
+[
+ ["price_rsi","What's NVDA's price and daily RSI?"],
+ ["triple","Compare BTC, ETH, and SOL YTD hourly."],
+ ["oversold","Find oversold US stocks over $10B in market cap with RSI under 30."],
+ ["unsupported","Show ETH order book depth and 1h taker flow. If unsupported, tell me."],
+ ["three","Get NVDA 10-K and 10-Q filings, current SOFR, and EUR to JPY."],
+ ["other_bars","Plot 96 bars for bitcoin, one hour per bar."],
+ ["alt_traders","Are the top traders on Hyperliquid long or short Solana?"],
+ ["other_events","Find the largest 7 taker orders above $250000 in Bitcoin in the last 4 hours."],
+ ["fx_date","What was the GBP to USD reference rate on 2026-10-14?"],
+ ["no_call","What does open interest mean? Just give a definition."]
+]

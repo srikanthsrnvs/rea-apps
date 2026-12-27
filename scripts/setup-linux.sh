@@ -17,8 +17,8 @@ case "${1:-}" in
   --airbnb-only) [ "$#" = 1 ] || exit 2; mode=airbnb; spotify_option= ;;
   --bank-accounts-only|--quiltt-only) [ "$#" = 1 ] || exit 2; mode=bank-accounts; spotify_option= ;;
   --amex-only) [ "$#" = 1 ] || exit 2; mode=amex; spotify_option= ;;
-  --charts-only) [ "$#" = 1 ] || exit 2; mode=charts; spotify_option= ;;
-  *) printf '%s\n' 'Usage: ./scripts/setup-linux.sh [--no-build|--uber-only|--instagram-only|--resy-only|--opentable-only|--instacart-only|--erewhon-only|--expedia-only|--amazon-only|--claude-only|--chatgpt-only|--airbnb-only|--amex-only|--bank-accounts-only|--charts-only]' >&2; exit 2 ;;
+  --markets-only|--charts-only) [ "$#" = 1 ] || exit 2; mode=charts; spotify_option= ;;
+  *) printf '%s\n' 'Usage: ./scripts/setup-linux.sh [--no-build|--uber-only|--instagram-only|--resy-only|--opentable-only|--instacart-only|--erewhon-only|--expedia-only|--amazon-only|--claude-only|--chatgpt-only|--airbnb-only|--amex-only|--bank-accounts-only|--markets-only|--charts-only]' >&2; exit 2 ;;
 esac
 if [ "$mode" = both ]; then
   if [ -n "$spotify_option" ]; then

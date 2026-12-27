@@ -33,6 +33,10 @@ const define = (command, description, properties = {}, required = [], effect = '
   name: `charts_${command.replaceAll(' ', '_')}`, command, description, effect, online,
   inputSchema: { type: 'object', properties: { ...(online ? network : {}), ...properties }, required, additionalProperties: false },
 });
+const defineExternal = (command, description, properties = {}, required = [], effect = 'read') => ({
+  name: `charts_${command.replaceAll(' ', '_')}`, command, description, effect, online: true,
+  inputSchema: { type: 'object', properties: { 'timeout-ms': integer('Whole-operation deadline in milliseconds.', 1000, 60000, 25000), ...properties }, required, additionalProperties: false },
+});
 
 export const toolDefinitions = [
   define('state', 'Inspect local provider capabilities and session state. This does not validate the saved session with TradingView.'),
@@ -78,17 +82,17 @@ export const toolDefinitions = [
     'include-data':flag('Include portable overlay rows for plotting. Omit for a compact comparison summary.'),
   },['symbols'],'read',true),
   define('technicals', 'Get current RSI (0–100) and technical ratings for eight timeframes in one call. For multiple symbols or RSI/MACD/EMA together use snapshot. Neither requires running a Pine study. Ratings retain [-1,1]; missing values stay null.', { symbol }, ['symbol'], 'read', true),
-  define('snapshot', 'Get current indicator values for many symbols and timeframes in ONE call. Use for RSI, MACD line/signal and moving averages instead of repeated symbol lookups or Pine requests. Snapshot only; not historical indicator plots. Missing values stay null.',{
+  define('snapshot', 'Get current indicator and valuation values for many symbols and timeframes in ONE call. Use for RSI, MACD, moving averages, market cap, P/E, 52-week range and technical ratings. Snapshot only; not historical indicator plots. Missing values stay null.',{
     symbols:list('Exact exchange-qualified symbols.',20),
-    metrics:{type:'array',minItems:1,maxItems:8,uniqueItems:true,items:{type:'string',enum:['RSI','MACD','EMA20','EMA50','EMA200','SMA20','SMA50','SMA200','close','volume']}},
+    metrics:{type:'array',minItems:1,maxItems:10,uniqueItems:true,items:{type:'string',enum:['RSI','MACD','EMA20','EMA50','EMA200','SMA20','SMA50','SMA200','close','volume','change_pct','market_cap','pe','52w_high','52w_low','rating']}},
     timeframes:{type:'array',minItems:1,maxItems:6,uniqueItems:true,items:{type:'string',enum:['1m','5m','15m','1h','4h','D','W','M']},default:['D']},
     market:text('Scanner universe.',{default:'global'}),
   },['symbols','metrics'],'read',true),
-  define('screen','Screen stocks using common numeric filters without guessing provider field names. Includes price, market cap, RSI and volume. Use nextRequest for the next page with identical filters and sort. For arbitrary provider fields retain the raw screener tool.',{
-    market:text('Stock universe.',{default:'america'}),
+  define('screen','Screen stocks or crypto using common numeric filters without guessing provider field names. Includes price, change, market cap, RSI and volume. Use nextRequest for the next page with identical filters and sort. For arbitrary provider fields retain the raw screener tool.',{
+    market:text('Scanner universe (e.g. america, crypto).',{default:'america'}),
     'min-market-cap':{type:'number',minimum:0},'min-average-volume':{type:'number',minimum:0},'min-volume':{type:'number',minimum:0},
     'rsi-min':{type:'number',minimum:0,maximum:100},'rsi-max':{type:'number',minimum:0,maximum:100},
-    'sort-by':{type:'string',enum:['volume','market-cap','rsi','price','average-volume'],default:'volume'},
+    'sort-by':{type:'string',enum:['volume','market-cap','rsi','price','average-volume','change'],default:'volume'},
     'sort-order':{type:'string',enum:['asc','desc'],default:'desc'},...page,
   },[],'read',true),
   define('indicators search', 'Search built-in and community studies/strategies. Returns metadata, not Pine source or compiled scripts.', {
@@ -148,6 +152,147 @@ export const toolDefinitions = [
     count: integer('History window retained by the provider during sampling.', 1, 200, 20), ...stream }, ['symbol'], 'read', true),
   define('stream indicator', 'Collect finite latest-bar plot updates; Pine studies need account access. History and graphics are not retained in each event.', { ...studyQuery, plots: study.plots,
     count: integer('History window retained during sampling.', 1, 200, 20), ...stream }, ['symbol', 'indicator'], 'read', true),
+
+  // --- HyperDash (Hyperliquid Derivatives, Whales, Liquidations, Cohorts & All 258 MCP Tools) ---
+  defineExternal('hd pulse', 'One-shot live Hyperliquid desk snapshot via HyperDash: highest/lowest funding APR extremes, 24h OI changes, top-trader consensus skew, and 24h liquidation totals.', {
+    limit: integer('Maximum rows per panel.', 3, 25, 10),
+  }),
+  defineExternal('hd funding', 'Live Hyperliquid funding-rate screener (annualized APR extremes, mark price, OI, volume).', {
+    sort: { type: 'string', enum: ['highest', 'lowest'], default: 'highest', description: 'Rank by highest positive APR or lowest negative APR.' },
+    'min-oi-usd': { type: 'number', minimum: 0, description: 'Minimum open interest in USD.' },
+    limit: integer('Maximum rows.', 1, 50, 15),
+  }),
+  defineExternal('hd oi', 'Live Hyperliquid open interest changes across markets, or recent historical OI bars for one coin.', {
+    coin: text('Optional Hyperliquid coin symbol (e.g., BTC, ETH, HYPE, SOL). Omit for market-wide OI changes.', { maxLength: 32 }),
+    interval: text('Optional bar interval for single-coin OI history (1m, 5m, 15m, 30m, 1h, 4h, 1d).', { maxLength: 16 }),
+    limit: integer('Maximum rows.', 1, 50, 20),
+  }),
+  defineExternal('hd consensus', 'Top-trader long vs short consensus and net market positioning across Hyperliquid perpetuals.', {
+    coin: text('Optional coin filter (e.g., BTC, ETH, HYPE).', { maxLength: 32 }),
+    limit: integer('Maximum markets.', 1, 50, 20),
+  }),
+  defineExternal('hd cohorts', 'Hyperliquid PnL-tier and size-tier cohort positioning (Extremely Profitable, Profitable, Rekt, Apex, Whale, Retail).', {
+    coin: text('Optional coin symbol (e.g., BTC, ETH, HYPE).', { maxLength: 32 }),
+    'cohort-type': text('Optional cohort grouping (e.g., pnl, size, all).', { maxLength: 32 }),
+  }),
+  defineExternal('hd sentiment', 'Multi-factor Hyperliquid sentiment scanner returning return, CVD, funding, and OI z-scores.', {
+    coins: text('Optional comma-separated coins (e.g., BTC,ETH,SOL,HYPE).', { maxLength: 128 }),
+    interval: text('Optional interval (e.g., 1h, 4h, 1d).', { maxLength: 16 }),
+    view: text('Optional view mode (e.g., markets).', { maxLength: 32 }),
+    limit: integer('Maximum markets.', 1, 50, 20),
+  }),
+  defineExternal('hd liquidations', 'Hyperliquid 24h liquidation totals by market, or live liquidation heatmap clusters when coin is specified.', {
+    coin: text('Optional coin symbol for liquidation heatmap (e.g., BTC, ETH, HYPE). Omit for market-wide totals.', { maxLength: 32 }),
+    interval: text('Optional heatmap interval (e.g., 1h, 4h).', { maxLength: 16 }),
+    limit: integer('Maximum rows/buckets.', 1, 50, 20),
+  }),
+  defineExternal('hd whales', 'Hyperliquid whale intelligence: largest open perp positions, recent whale deposits, or PnL leaderboard.', {
+    kind: { type: 'string', enum: ['positions', 'deposits', 'leaderboard'], default: 'positions', description: 'Whale feed to query.' },
+    coin: text('Optional market filter for positions (e.g., BTC, HYPE).', { maxLength: 32 }),
+    side: { type: 'string', enum: ['long', 'short'], description: 'Optional side filter for positions.' },
+    hours: { type: 'number', minimum: 1, maximum: 168, description: 'Lookback hours for whale deposits.' },
+    'min-usd': { type: 'number', minimum: 0, description: 'Minimum USD threshold for deposits.' },
+    window: text('Leaderboard window (e.g., 24h, 7d, 30d).', { maxLength: 16 }),
+    sort: text('Leaderboard sort key (e.g., pnl, roi, total).', { maxLength: 32 }),
+    limit: integer('Maximum rows.', 1, 50, 15),
+  }),
+  defineExternal('hd wallet', 'Inspect a specific Hyperliquid 0x wallet: full stats and all open positions with direct HyperDash profile URL.', {
+    address: text('Full 42-character 0x Ethereum/Hyperliquid wallet address.', { pattern: '^0x[a-fA-F0-9]{40}$', maxLength: 42 }),
+  }, ['address']),
+  defineExternal('hd hlp', 'Hyperliquid protocol & macro crypto flows: HLP vault performance, cross-exchange venue share, or BTC/ETH ETF flows.', {
+    kind: { type: 'string', enum: ['hlp', 'venue_share', 'etf_flows'], default: 'hlp', description: 'Protocol/flow dataset.' },
+    coin: text('Asset for etf_flows (BTC or ETH).', { maxLength: 16 }),
+    limit: integer('Maximum rows.', 1, 50, 14),
+  }),
+  defineExternal('hd options', 'Deribit options implied volatility term structure for BTC or ETH via HyperDash.', {
+    coin: text('Asset (BTC or ETH).', { default: 'BTC', maxLength: 16 }),
+    limit: integer('Maximum rows.', 1, 50, 20),
+  }),
+  defineExternal('hd stops', 'Live stop-loss and take-profit trigger order clusters on Hyperliquid (market-wide summary or largest stop levels for one coin).', {
+    coin: text('Optional Hyperliquid coin symbol (e.g., BTC, ETH, SOL). Omit for market-wide stop summary.', { maxLength: 32 }),
+    limit: integer('Maximum rows.', 1, 50, 15),
+  }),
+  defineExternal('hd tools', 'Search the full catalog of 258 live HyperDash MCP tools by keyword.', {
+    query: text('Optional keyword filter (e.g., twap, vault, staking, candles, options, orderbook).', { maxLength: 128 }),
+    ...page,
+  }),
+  defineExternal('hd call', 'Call any of the 258 HyperDash MCP tools by exact tool name and JSON arguments.', {
+    tool: text('Exact HyperDash MCP tool name from hd tools (e.g., get_candles, get_l4_book, get_staking_flows).', { maxLength: 80 }),
+    arguments: object('JSON object of arguments for that HyperDash tool.'),
+    limit: integer('Max array rows returned.', 1, 100, 25),
+  }, ['tool']),
+
+  // --- Karl's LTF LiquidityMapperFast (Local Real-Time Crypto Order Book, Heatmaps, CVD, Footprints) ---
+  defineExternal('lm coverage', 'Check local LiquidityMapperFast recorder health, active spot/perp venues (Hyperliquid, Binance, Bybit, OKX, Coinbase, Deribit), and 24h/7d recording coverage.'),
+  defineExternal('lm snapshot', 'Live LTF crypto microstructure snapshot from LiquidityMapperFast: multi-exchange price, 5m/1h/24h spot vs perp taker flow (CVD), per-venue OI deltas, liquidations, largest prints, and resting order-book liquidity within +/-0.5%, 1%, and 2%.'),
+  defineExternal('lm series', 'LTF time-series bars from LiquidityMapperFast: price, aggregated spot/perp taker_flow (CVD), per-venue open_interest, or liquidations.', {
+    metric: { type: 'string', enum: ['price', 'taker_flow', 'open_interest', 'liquidations'], default: 'taker_flow' },
+    timeframe: text('Bar timeframe (e.g., 1m, 5m, 15m, 1h, 4h).', { default: '1h', maxLength: 12 }),
+    hours: { type: 'number', minimum: 0.25, maximum: 168, description: 'Hours back from now (default 24, max 168).' },
+    from: text('Optional UTC ISO start timestamp.', { maxLength: 40 }),
+    to: text('Optional UTC ISO end timestamp.', { maxLength: 40 }),
+    market: text('Optional market ID for price metric (e.g., hyperliquid:BTC-PERP, binance:BTCUSDT).', { maxLength: 64 }),
+  }),
+  defineExternal('lm events', 'Find the largest single liquidations or reconstructed taker market orders recorded across crypto exchanges.', {
+    kind: { type: 'string', enum: ['liquidations', 'large_orders'], default: 'large_orders' },
+    hours: { type: 'number', minimum: 0.25, maximum: 168, description: 'Hours back (default 24).' },
+    from: text('Optional UTC ISO start timestamp.', { maxLength: 40 }),
+    to: text('Optional UTC ISO end timestamp.', { maxLength: 40 }),
+    'min-usd': { type: 'number', minimum: 0, description: 'Minimum USD size filter.' },
+    limit: integer('Maximum events.', 1, 100, 20),
+    sort: { type: 'string', enum: ['size', 'time'], default: 'size' },
+  }),
+  defineExternal('lm book', 'Live aggregated order-book resting liquidity walls, bid/ask depth imbalance (+/-0.5%, 1%, 2%), value areas, and absorption clusters from local LiquidityMapperFast.', {
+    hours: { type: 'number', minimum: 0.5, maximum: 168, description: 'Window in hours for value areas & absorption clusters (default 4).' },
+  }),
+  defineExternal('lm levels', 'Live BTC stop-loss, take-profit, or liquidation clusters segmented by profitable vs losing traders from local LiquidityMapperFast.', {
+    kind: { type: 'string', enum: ['liquidations', 'stops', 'take_profits'], default: 'stops' },
+    traders: { type: 'string', enum: ['everyone', 'profitable', 'losing'], default: 'everyone' },
+    'within-pct': { type: 'number', minimum: 0.25, maximum: 25, description: 'Distance from price in percent (default 10).' },
+  }),
+  defineExternal('lm volume_profile', 'Live BTC volume-by-price profile (POC, value area, high-volume nodes) from local LiquidityMapperFast.', {
+    hours: { type: 'number', minimum: 0.25, maximum: 168, description: 'Lookback window in hours (default 24).' },
+    from: text('Optional UTC ISO start timestamp.', { maxLength: 40 }),
+    to: text('Optional UTC ISO end timestamp.', { maxLength: 40 }),
+  }),
+  defineExternal('lm call', 'Call any MCP tool on local LiquidityMapperFast (:8787/mcp) by exact name and JSON arguments.', {
+    tool: text('Exact LiquidityMapperFast MCP tool name.', { maxLength: 64 }),
+    arguments: object('JSON object of arguments.'),
+  }, ['tool']),
+
+  // --- Free & Open-Source TradFi Fundamentals & Macro (SEC EDGAR + NY Fed + US Treasury + ECB FX) ---
+  defineExternal('sec filings', 'Fetch recent official SEC EDGAR filings (10-K, 10-Q, 8-K, Form 4 insider trades, DEF 14A) for any US stock ticker or CIK — free, zero API key.', {
+    ticker: text('US equity ticker (e.g., NVDA, AAPL, MSFT) or 10-digit CIK.', { maxLength: 24 }),
+    forms: text('Optional comma-separated form filter (e.g., 10-K,10-Q,8-K,4).', { maxLength: 64 }),
+    limit: integer('Maximum filings to return.', 1, 50, 15),
+  }, ['ticker']),
+  defineExternal('sec financials', 'Fetch audited official SEC EDGAR XBRL fundamentals (revenue, net income, operating income, diluted EPS, R&D, cash, debt, assets, equity, operating cash flow + YoY growth) for any US public company.', {
+    ticker: text('US equity ticker (e.g., NVDA, AAPL, MSFT) or 10-digit CIK.', { maxLength: 24 }),
+  }, ['ticker']),
+  defineExternal('sec search', 'Full-text search across all US SEC EDGAR filings (EFTS) by keyword/phrase, form types, and date range.', {
+    query: text('Search text or quoted phrase (e.g., "Blackwell", "continual learning", "buyback").', { maxLength: 200 }),
+    forms: text('Optional comma-separated form types (e.g., 10-K,10-Q,8-K).', { maxLength: 64 }),
+    from: text('Optional start date YYYY-MM-DD.', { maxLength: 24 }),
+    to: text('Optional end date YYYY-MM-DD.', { maxLength: 24 }),
+    limit: integer('Maximum matching filings.', 1, 40, 12),
+  }, ['query']),
+  defineExternal('macro rates', 'Live official US macro rates & fiscal data (free, zero API key): NY Fed EFFR, SOFR, OBFR, BGCR, TGCR + 30D/90D/180D SOFR averages, US Treasury Debt to the Penny, and average Treasury interest rates.'),
+  defineExternal('fx rates', 'Live or historical European Central Bank (Frankfurter) FX exchange rates across 30+ major fiat currencies (free, zero API key).', {
+    base: text('Base ISO currency code (default USD).', { default: 'USD', maxLength: 8 }),
+    currencies: text('Optional comma-separated target currencies (e.g., EUR,JPY,GBP,CHF,CNY).', { maxLength: 128 }),
+    from: text('Optional YYYY-MM-DD date or range start.', { maxLength: 24 }),
+    to: text('Optional YYYY-MM-DD range end.', { maxLength: 24 }),
+  }),
+  defineExternal('defi tvl', 'Free DeFiLlama total value locked (TVL) across top blockchains or matching DeFi protocols by query.', {
+    query: text('Optional protocol/category filter (e.g., aave, hyperliquid, lending, eigenlayer).', { maxLength: 128 }),
+    limit: integer('Maximum rows.', 1, 50, 15),
+  }),
+  defineExternal('defi stablecoins', 'Free DeFiLlama global stablecoin supply, market caps (USDT, USDC, USDe, USDS) and 1d/7d/30d supply flows.', {
+    limit: integer('Maximum stablecoins.', 1, 50, 12),
+  }),
+  defineExternal('crypto fear_greed', 'Free Crypto Fear & Greed sentiment index (0-100) with recent daily history.', {
+    limit: integer('Number of daily readings.', 1, 30, 7),
+  }),
 ];
 
 export const commonScannerFields = [

@@ -1,0 +1,12 @@
+[
+ ["v_price","What's the price of Tesla and Microsoft right now? One lookup please."],
+ ["v_indicator","Get GOOG's latest price and daily MACD."],
+ ["v_ohlc","Give me 30 fifteen-minute bars of ETH."],
+ ["v_return","How did Apple and Amazon perform against each other over the last 90 days?"],
+ ["v_depth","Where are the largest resting bids on the aggregated XRP order book?"],
+ ["v_exec","Get the four biggest Bitcoin liquidation events from the last two hours."],
+ ["v_short","Show ETH liquidation levels and ETH top trader positioning together."],
+ ["v_issuer","I want the latest three annual 10-K reports from MSFT."],
+ ["v_fx","Convert one euro into pounds and US dollars using the latest reference rates."],
+ ["v_explain","Explain how to read an RSI divergence without pulling any data."]
+]

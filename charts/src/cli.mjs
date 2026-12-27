@@ -4,9 +4,9 @@ import { ChartsError, publicError } from './errors.mjs';
 import { createCharts } from './service.mjs';
 import { modelView } from './presentation.mjs';
 
-export function parse(argv) {
+export function parse(argv, catalog = toolDefinitions) {
   const options = { pretty: { type: 'boolean' }, help: { type: 'boolean' }, 'agent-view':{type:'boolean'} };
-  for (const tool of toolDefinitions) for (const [name, schema] of Object.entries(tool.inputSchema.properties)) {
+  for (const tool of catalog) for (const [name, schema] of Object.entries(tool.inputSchema.properties)) {
     options[name] = { type: schema.type === 'boolean' ? 'boolean' : 'string' };
   }
   let parsed;
@@ -20,8 +20,8 @@ export function parse(argv) {
   if (parsed.values.help || ((!command || ['tools', 'help'].includes(command)) && [...seen].every(key => ['pretty', 'help','agent-view'].includes(key)))) {
     return { command: 'tools', args: {}, pretty: parsed.values.pretty };
   }
-  if (command === 'mcp' && [...seen].every(key => key === 'pretty')) return { command, args: {} };
-  const definition = toolDefinitions.find(tool => tool.command === command);
+  if ((command === 'mcp' || (catalog === toolDefinitions && command === 'broker-mcp')) && [...seen].every(key => key === 'pretty')) return { command, args: {} };
+  const definition = catalog.find(tool => tool.command === command);
   if (!definition) throw new ChartsError('UNKNOWN_COMMAND', 'Unknown command. Run charts tools.');
   const args = {};
   for (const [name, value] of Object.entries(parsed.values)) {
@@ -75,10 +75,10 @@ export async function run(argv = process.argv.slice(2)) {
   process.once('SIGINT', interrupt); process.once('SIGTERM', interrupt);
   try {
     const parsed = parse(argv);
-    if (parsed.command === 'mcp') {
+    if (['mcp', 'broker-mcp'].includes(parsed.command)) {
       process.removeListener('SIGINT', interrupt); process.removeListener('SIGTERM', interrupt);
       const { serveMcp } = await import('./mcp.mjs');
-      await serveMcp();
+      await serveMcp({ broker:parsed.command === 'broker-mcp' });
       return;
     }
     const output=await dispatch(argv, { signal: controller.signal, readCallback: () => readCallbackStdin(process.stdin, controller.signal) });

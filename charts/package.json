@@ -1,17 +1,18 @@
 {
-  "name": "charts-cli",
-  "version": "0.1.0",
+  "name": "markets-cli",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Unified market-data tools with a TradingView provider, JSON CLI and MCP stdio",
+  "description": "Markets — aggregated prices, chart data, screening, perpetuals, order books and economic research over CLI and MCP",
   "bin": {
+    "markets": "bin/markets",
     "charts": "bin/charts",
     "charts-client": "bin/charts-client"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "test:live": "node scripts/verify-live.mjs",
-    "start": "node bin/charts"
+    "start": "node bin/markets"
   },
   "dependencies": {
     "@mathieuc/tradingview": "4.1.0",

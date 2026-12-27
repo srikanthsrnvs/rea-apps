@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+import { readFile } from 'node:fs/promises';
+import { parse } from '../src/cli.mjs';
+import { marketTools } from '../src/markets-definitions.mjs';
+import { createCharts } from '../src/service.mjs';
+import { executeMarket, marketError, marketSummary } from '../src/markets.mjs';
+import { executePlan, readPlan, validatePlan } from '../src/markets-plan.mjs';
+
+function emit(result, pretty = false) {
+  const failed = result.status === 'error';
+  (failed ? console.error : console.log)(JSON.stringify(result, null, pretty ? 2 : undefined));
+  if (failed) process.exitCode = 1;
+}
+async function main(args) {
+  if (args.length === 1 && args[0] === 'prompt') {
+    const prompt = await readFile(new URL('../src/markets-plan.txt', import.meta.url), 'utf8');
+    return emit({ status: 'ok', prompt });
+  }
+  const renderer = args.length === 2 && args[1] === '--renderer';
+  if ((args.length === 1 || renderer) && args[0] === 'mcp') {
+    return (await import('../src/markets-mcp.mjs')).serveMarkets({ renderer });
+  }
+  if ((args.length === 1 || renderer) && args[0] === 'run') {
+    const plan = await readPlan(process.stdin);
+    return emit(
+      await executePlan(createCharts(), plan, { renderer, signal: AbortSignal.timeout(60000) }),
+    );
+  }
+  if (args.length === 1 && args[0] === 'check') {
+    const requests = validatePlan(await readPlan(process.stdin));
+    return emit({ status: 'ok', requests: requests.map(({ op, args }) => ({ op, ...args })) });
+  }
+  const parsed = parse(args, marketTools);
+  if (parsed.command === 'tools')
+    return emit({ status: 'ok', name: 'Markets', tools: marketTools }, parsed.pretty);
+  const result = await executeMarket(createCharts(), parsed.command, parsed.args, {});
+  emit(parsed.agentView ? marketSummary(result, { renderer: false }) : result, parsed.pretty);
+}
+try {
+  await main(process.argv.slice(2));
+} catch (error) {
+  const output = marketError(error);
+  if (error.code === 'UNKNOWN_COMMAND' || output.message.includes('charts tools')) {
+    output.error.message = output.message = 'Run markets tools to see commands and options.';
+    output.error.code = 'INVALID_ARGUMENT';
+  }
+  emit(output);
+}

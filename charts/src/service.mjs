@@ -7,6 +7,9 @@ import { sampleStream } from './streams.mjs';
 import { createAuth } from './auth.mjs';
 import { boundedFetch } from './http.mjs';
 import { compareResult } from './compare.mjs';
+import { hyperdashProvider, executeHyperdash } from './providers/hyperdash.mjs';
+import { liquidityMapperProvider, executeLiquidityMapper } from './providers/liquidity-mapper.mjs';
+import { tradfiOpenProvider, executeTradfiOpen } from './providers/tradfi-open.mjs';
 
 export const provider = {
   id: 'tradingview', implementation: '@mathieuc/tradingview', version: '4.1.0', official: false,
@@ -18,6 +21,7 @@ export const provider = {
   authenticationVerification: 'orin_callback_and_account_reads_verified', additionalNative2faSupported: false,
   automaticCallbackClient: 'macos_receiver_over_ssh', clientReceiverVerification: 'mac_to_orin_live_verified',
 };
+export const allProviders = [provider, hyperdashProvider, liquidityMapperProvider, tradfiOpenProvider];
 const accountCommands = new Set(['auth validate', 'indicators saved', 'watchlists']);
 const page = (rows, o) => ({ data: rows.slice(o.offset, o.offset + o.limit), pagination: {
   offset: o.offset, limit: o.limit, totalCount: rows.length,
@@ -55,14 +59,19 @@ export function createCharts({ sdk: injectedSdk, store = createSessionStore(),
       const result = payload => boundedResult({ status: payload?.coverage?.complete === false ? 'partial' : 'ok', message: 'Operation completed.', provider: 'tradingview', fetchedAt: now(), warnings: [], ...payload });
       const command = definition.command;
       if(command.startsWith('view '))return result(await (await import('./views.mjs')).executeView(command,o,signal));
-      if (command === 'providers') return result({ data: [provider] });
+      if (command.startsWith('hd ')) return result(await executeHyperdash(command, o, signal));
+      if (command.startsWith('lm ')) return result(await executeLiquidityMapper(command, o, signal));
+      if (command.startsWith('sec ') || command.startsWith('defi ') || command.startsWith('crypto ') || command === 'macro rates' || command === 'fx rates') {
+        return result(await executeTradfiOpen(command, o, signal));
+      }
+      if (command === 'providers') return result({ data: allProviders });
       if (command === 'screener fields') return result({ curated: true, exhaustive: false, data: commonScannerFields,
         timeframeSuffix: 'Append |60, |240, |1W, etc. where supported; availability differs by universe.' });
       if (command === 'logout') return result(await authClient.logout(signal));
       if (command === 'auth cancel') return result(await authClient.cancel(signal));
       if (command === 'auth poll') return result(await authClient.poll(o, signal));
       if (command === 'state' || command === 'auth status') {
-        return result({ data: { ...await authClient.status(signal), ...(command === 'state' ? { providers: [provider] } : {}) } });
+        return result({ data: { ...await authClient.status(signal), ...(command === 'state' ? { providers: allProviders } : {}) } });
       }
       if (command === 'login') {
         return result(await authClient.login(o, signal));
@@ -115,20 +124,34 @@ export function createCharts({ sdk: injectedSdk, store = createSessionStore(),
           return result(compareResult(series,comparisons,{includeData:o['include-data']??false}));
         }
         case 'snapshot': {
-          const mapping={RSI:['RSI'],MACD:['MACD.macd','MACD.signal'],EMA20:['EMA20'],EMA50:['EMA50'],EMA200:['EMA200'],SMA20:['SMA20'],SMA50:['SMA50'],SMA200:['SMA200'],close:['close'],volume:['volume']};
+          const mapping={RSI:['RSI'],MACD:['MACD.macd','MACD.signal'],EMA20:['EMA20'],EMA50:['EMA50'],EMA200:['EMA200'],SMA20:['SMA20'],SMA50:['SMA50'],SMA200:['SMA200'],close:['close'],volume:['volume'],change_pct:['change'],market_cap:['market_cap_basic'],pe:['price_earnings_ttm'], '52w_high':['price_52_week_high'], '52w_low':['price_52_week_low'], rating:['Recommend.All']};
+          const noTfSuffix = new Set(['market_cap_basic', 'price_earnings_ttm', 'price_52_week_high', 'price_52_week_low']);
           const suffix={D:'',W:'|1W',M:'|1M','1m':'|1','5m':'|5','15m':'|15','1h':'|60','4h':'|240'};
-          const columns=o.timeframes.flatMap(t=>o.metrics.flatMap(m=>mapping[m].map(k=>k+suffix[t])));
+          const colFor = (k, t) => noTfSuffix.has(k) ? k : k + suffix[t];
+          const columns=[...new Set(o.timeframes.flatMap(t=>o.metrics.flatMap(m=>mapping[m].map(k=>colFor(k, t)))))];
           const response=await sdk.getScreener({market:o.market,symbols:o.symbols,columns,range:[0,o.symbols.length]},http);
-          return result({data:o.symbols.map(symbol=>{const values=response.rows.find(r=>r.symbol===symbol)?.values??{};return{symbol,timeframes:o.timeframes.map(t=>({timeframe:t,values:Object.fromEntries(o.metrics.flatMap(m=>mapping[m].map(k=>[k,numberOrNull(values[k+suffix[t]])])))}))};}),warnings:['SCANNER_SNAPSHOT_NOT_A_SUBSCRIPTION']});
+          return result({data:o.symbols.map(symbol=>{const values=response.rows.find(r=>r.symbol===symbol)?.values??{};return{symbol,timeframes:o.timeframes.map(t=>({timeframe:t,values:Object.fromEntries(o.metrics.flatMap(m=>mapping[m].map(k=>[k,numberOrNull(values[colFor(k, t)])])))}))};}),warnings:['SCANNER_SNAPSHOT_NOT_A_SUBSCRIPTION']});
         }
         case 'screen': {
-          const fields={'market-cap':'market_cap_basic','average-volume':'average_volume_10d_calc',volume:'volume',rsi:'RSI',price:'close'};
-          const filters=[{left:'type',operation:'equal',right:'stock'}];
-          for(const [arg,field]of [['min-market-cap','market_cap_basic'],['min-average-volume','average_volume_10d_calc'],['min-volume','volume']])if(o[arg]!==undefined)filters.push({left:field,operation:'greater',right:o[arg]});
-          if(o['rsi-min']!==undefined||o['rsi-max']!==undefined)filters.push({left:'RSI',operation:'in_range',right:[o['rsi-min']??0,o['rsi-max']??100]});
-          const response=await sdk.getScreener({market:o.market,columns:['name','close','market_cap_basic','RSI','volume','average_volume_10d_calc'],filter:filters,sort:{sortBy:fields[o['sort-by']],sortOrder:o['sort-order']},range:[o.offset,o.offset+o.limit]},http);
-          const output=scannerPage(response,o);
-          return result({...output,filterDescription:'Market cap in provider currency; volume and 10-day average volume in shares; RSI on daily bars. Cap/volume lower bounds are strict; RSI range is inclusive.',nextRequest:output.pagination.nextOffset===null?null:{tool:'charts_screen',arguments:{...o,offset:output.pagination.nextOffset}}});
+          const rawMarket = String(o.market || 'america').toLowerCase();
+          const isCryptoScreen = rawMarket === 'crypto' || rawMarket === 'coin';
+          const scannerMarket = isCryptoScreen ? 'coin' : o.market;
+          const fields = isCryptoScreen
+            ? { 'market-cap': 'market_cap_calc', 'average-volume': '24h_vol_cmc', volume: '24h_vol_cmc', rsi: 'RSI', price: 'close', change: 'change' }
+            : { 'market-cap': 'market_cap_basic', 'average-volume': 'average_volume_10d_calc', volume: 'volume', rsi: 'RSI', price: 'close', change: 'change' };
+          const filters = isCryptoScreen || ['forex', 'cfd'].includes(rawMarket) ? [] : [{left:'type',operation:'equal',right:'stock'}];
+          for (const [arg, field] of [
+            ['min-market-cap', fields['market-cap']],
+            ['min-average-volume', fields['average-volume']],
+            ['min-volume', fields.volume],
+          ]) if (o[arg] !== undefined) filters.push({ left: field, operation: 'greater', right: o[arg] });
+          if (o['rsi-min'] !== undefined || o['rsi-max'] !== undefined) filters.push({ left: 'RSI', operation: 'in_range', right: [o['rsi-min'] ?? 0, o['rsi-max'] ?? 100] });
+          const cols = isCryptoScreen
+            ? ['name', 'close', 'change', 'RSI', '24h_vol_cmc', 'market_cap_calc']
+            : ['name', 'close', 'change', 'market_cap_basic', 'RSI', 'volume', 'average_volume_10d_calc'];
+          const response = await sdk.getScreener({ market: scannerMarket, columns: cols, filter: filters, sort: { sortBy: fields[o['sort-by']], sortOrder: o['sort-order'] }, range: [o.offset, o.offset + o.limit] }, http);
+          const output = scannerPage(response, o);
+          return result({ ...output, filterDescription: isCryptoScreen ? 'Deduplicated crypto assets (USD market cap & 24h USD volume); RSI on daily bars.' : 'Market cap in provider currency; volume and 10-day average volume in shares; RSI on daily bars. Cap/volume lower bounds are strict; RSI range is inclusive.', nextRequest: output.pagination.nextOffset === null ? null : { tool: 'charts_screen', arguments: { ...o, offset: output.pagination.nextOffset } } });
         }
         case 'technicals': {
           const periods = ['1', '5', '15', '60', '240', '1D', '1W', '1M'];
@@ -201,13 +224,23 @@ export function createCharts({ sdk: injectedSdk, store = createSessionStore(),
       throw error;
     }
   }
-  let active = false;
+  const activeByProvider = new Set();
+  const providerBucket = (command) => {
+    if (!command) return 'tradingview';
+    if (command.startsWith('hd ')) return 'hyperdash';
+    if (command.startsWith('lm ')) return 'liquiditymapper';
+    if (command.startsWith('sec ') || command.startsWith('defi ') || command.startsWith('crypto ') || command === 'macro rates' || command === 'fx rates') return 'tradfi_open';
+    return 'tradingview';
+  };
   return { async execute(name, args, options) {
     const definition = toolDefinitions.find(tool => tool.name === name || tool.command === name);
-    const exclusive = definition && (definition.online || definition.effect !== 'read');
-    if (exclusive && active) throw new ChartsError('PROVIDER_BUSY', 'Another Charts request is active. Retry after it completes.');
-    if (exclusive) active = true;
+    const bucket = providerBucket(definition?.command);
+    // Keep TradingView single-active-operation per process (low-memory Orin safety),
+    // while allowing independent HTTP providers (perps, liquidity, research) to execute concurrently.
+    const exclusive = Boolean(definition && (definition.online || definition.effect !== 'read') && bucket === 'tradingview');
+    if (exclusive && activeByProvider.has(bucket)) throw new ChartsError('PROVIDER_BUSY', 'Another Charts request is active. Retry after it completes.');
+    if (exclusive) activeByProvider.add(bucket);
     try { return await execute(name, args, options); }
-    finally { if (exclusive) active = false; }
+    finally { if (exclusive) activeByProvider.delete(bucket); }
   } };
 }

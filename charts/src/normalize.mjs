@@ -10,9 +10,20 @@ const change = (from,to) => from===0?null:Math.round((to/from-1)*1e8)/1e6;
 export function seriesSummary(rows){
   if(!rows.length)return{observations:0,first:null,last:null,changePercent:null};
   const first=rows[0],last=rows.at(-1);
+  let hiRow=null,loRow=null,volSum=0,volCount=0;
+  for(const r of rows){
+    const h=numberOrNull(r.high),l=numberOrNull(r.low),v=numberOrNull(r.volume);
+    if(h!==null&&(!hiRow||h>hiRow.high))hiRow=r;
+    if(l!==null&&(!loRow||l<loRow.low))loRow=r;
+    if(v!==null){volSum+=v;volCount++;}
+  }
   return{observations:rows.length,first:{at:iso(first.time),value:first.close},last:{at:iso(last.time),value:last.close},
     changeAbsolute:Math.round((last.close-first.close)*1e6)/1e6,changePercent:change(first.close,last.close),
-    latestBarChangePercent:rows.length>1?change(rows.at(-2).close,last.close):null};
+    latestBarChangePercent:rows.length>1?change(rows.at(-2).close,last.close):null,
+    ...(hiRow?{high:{at:iso(hiRow.time),value:hiRow.high}}:{}),
+    ...(loRow?{low:{at:iso(loRow.time),value:loRow.low}}:{}),
+    ...(hiRow&&loRow&&loRow.low>0?{rangePercent:change(loRow.low,hiRow.high)}:{}),
+    ...(volCount?{totalVolume:Math.round(volSum*1e4)/1e4}:{})};
 }
 export function feed(mode) {
   const delay = typeof mode === 'string' ? /^delayed_streaming_(\d+)$/u.exec(mode) : null;

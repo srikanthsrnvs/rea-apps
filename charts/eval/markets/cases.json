@@ -1,0 +1,22 @@
+[
+ ["quote","What's bitcoin and ETH trading at? Get both prices together."],
+ ["history","Show me a bitcoin chart. I want the last 48 hourly candles."],
+ ["compare","Compare BTC and ETH returns and correlation last calendar month."],
+ ["levels","Add some liquidation levels to the bitcoin chart. I need nearby liquidation clusters."],
+ ["traders","How are the best traders on Hyperliquid positioned on Bitcoin, longs vs shorts?"],
+ ["cohorts","Compare extremely profitable vs rekt traders on ETH by P&L tier."],
+ ["book","Which side of the aggregated BTC order book has more resting depth?"],
+ ["events","Find the 5 biggest actual BTC liquidations across exchanges in the past 6 hours."],
+ ["funding","Which 3 perpetual markets have the most negative funding rates?"],
+ ["filings","Get Nvidia's two latest 10-Q filings."],
+ ["fx","How many yen and euros is one US dollar worth?"],
+ ["screen","Give me five US stocks with market cap above $10 billion and RSI below 35."],
+ ["snapshot","Fetch daily and hourly RSI and MACD for BTC and ETH in one call."],
+ ["rates","Look up the latest SOFR and effective fed funds rates."],
+ ["both","I want both the current BTC liquidation heatmap and how top traders are positioned on BTC."],
+ ["oi","Show me open interest history for SOL perpetuals."],
+ ["financials","Get the reported revenue and EPS for AAPL."],
+ ["whales","List the 3 largest short whale positions in ETH perpetuals."],
+ ["flow","Show BTC taker flow across venues in hourly bars for the past 12 hours."],
+ ["negative","In one sentence, define a candlestick. No market lookup."]
+]

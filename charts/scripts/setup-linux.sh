@@ -9,7 +9,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 [ "$#" = 0 ] || fail 'Usage: ./scripts/setup-linux.sh (optional CHARTS_NODE=/absolute/path/to/node)'
-[ "$(uname -s)" = Linux ] || fail 'This installer is for Linux. On macOS run node charts/bin/charts tools'
+[ "$(uname -s)" = Linux ] || fail 'This installer is for Linux. On macOS run node charts/bin/markets tools'
 case "$(uname -m)" in
   x86_64) node_arch=x64 ;;
   aarch64|arm64) node_arch=arm64 ;;
@@ -52,17 +52,22 @@ npm_binary="$(dirname -- "$node_binary")/npm"
 if [ ! -x "$npm_binary" ]; then
   npm_binary=$(command -v npm || true)
 fi
-[ -n "$npm_binary" ] || fail 'npm is required to install the pinned Charts dependencies.'
+[ -n "$npm_binary" ] || fail 'npm is required to install the pinned Markets dependencies.'
 (PATH="$(dirname -- "$node_binary"):$PATH"; export PATH; cd "$workspace"; "$npm_binary" ci --omit=dev --ignore-scripts --no-audit --no-fund)
 mkdir -p "$HOME/.local/bin"
-destination="$HOME/.local/bin/charts"
-if [ -e "$destination" ] || [ -L "$destination" ]; then
-  [ -L "$destination" ] || fail "An existing file occupies $destination; use $workspace/bin/charts-linux directly."
-  case "$(readlink "$destination")" in
-    */charts/bin/charts-linux|*/charts-cli/bin/charts-linux) ;;
-    *) fail "An unrelated symlink occupies $destination; use $workspace/bin/charts-linux directly." ;;
-  esac
-fi
-ln -sfn "$workspace/bin/charts-linux" "$destination"
-"$destination" tools >/dev/null
-printf '%s\n' "Installed Charts using $node_binary" 'CLI: ~/.local/bin/charts' 'Native HTTP/WebSocket tools. Run charts tools; public reads need no login. Account login uses a callback from your own device.'
+for app in markets charts; do
+  destination="$HOME/.local/bin/$app"
+  if [ -e "$destination" ] || [ -L "$destination" ]; then
+    [ -L "$destination" ] || fail "An existing file occupies $destination."
+    case "$(readlink "$destination")" in
+      */charts/bin/charts-linux|*/charts-cli/bin/charts-linux) ;;
+      *) fail "An unrelated symlink occupies $destination." ;;
+    esac
+  fi
+done
+for app in markets charts; do
+  destination="$HOME/.local/bin/$app"
+  ln -sfn "$workspace/bin/charts-linux" "$destination"
+  "$destination" tools >/dev/null
+done
+printf '%s\n' "Installed Markets using $node_binary" 'CLI: ~/.local/bin/markets' 'Run markets tools to explore. The charts compatibility CLI remains available.'

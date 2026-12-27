@@ -1,6 +1,6 @@
 # REA apps
 
-Standalone CLIs for Spotify, Uber, Instagram, Resy, OpenTable, Erewhon, Expedia, Amazon, Claude, ChatGPT, Airbnb, Amex, Instacart, Bank Accounts and Charts.
+Standalone CLIs for Spotify, Uber, Instagram, Resy, OpenTable, Erewhon, Expedia, Amazon, Claude, ChatGPT, Airbnb, Amex, Instacart, Bank Accounts and Markets.
 
 | App | Commands | Runtime |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Standalone CLIs for Spotify, Uber, Instagram, Resy, OpenTable, Erewhon, Expedia,
 | [Airbnb](airbnb/README.md) | Phone-code login, destinations, paginated stays, listing details, calendars, saved lists, trips and inbox; checkout review and guarded booking/cancellation | Node HTTP; official verification in the user's browser when requested; no host browser or Android |
 | [Amex](amex/README.md) | Experimental user-ID/password + MFA, card balances, transactions and guarded payment/cancellation reviews; account integration testing pending | Node HTTP only; anonymous initialization verified on Linux ARM64; no host browser or Android |
 | [Bank Accounts](bank-accounts/README.md) | Sandbox Connector sign-in, mock bank linking, accounts, balances, connections and paginated transactions | Node HTTP; official Quiltt browser sign-in on the user’s device; temporary callback tunnel or stable HTTPS proxy |
-| [Charts](charts/README.md) | Market discovery, quotes, candles, ratings, screening, studies, strategy reports, account reads and finite streams; callback login and account reads verified on Linux ARM64 | Native Node HTTP/WebSocket; JSON CLI and optional MCP; callback receiver on the user's device; no host browser or persistent helper |
+| [Markets](charts/README.md) | Prices, indicators, comparisons, screening, perpetuals, BTC depth, corporate filings, rates and FX | Native Node HTTP/WebSocket; JSON CLI and optional MCP; callback receiver on the user's device; no host browser or persistent helper |
 
 
 The CLIs output JSON and expose tool definitions for models. Uber, OpenTable, Erewhon and Instacart accept verification codes directly; Spotify, Instagram and Resy use approval in a browser on another phone or computer. Amazon uses official code approval at amazon.com/code. Subsequent use is headless. Bank Accounts can begin with its browser session; its optional private environment API secret enables persistent server access.
@@ -31,9 +31,9 @@ cd rea-apps
 ./scripts/setup-linux.sh
 ```
 
-The installer sets up Spotify's native Node runtime, then installs `spotify`, `uber`, `instagram`, `resy`, `opentable`, `erewhon`, `instacart`, `expedia`, `amazon`, `claude-chat`, `chatgpt`, `airbnb`, experimental `amex`, Sandbox `bank-accounts` and `charts` in `~/.local/bin`. Add that directory to your shell's `PATH` if needed. Spotify uses native HTTP/WebSocket protocols and needs no Docker or emulator; see its [Linux setup](spotify/docs/headless-linux.md). The other apps reuse the native Node runtime for API commands. Expedia login uses an email code and a temporary verification link opened on the user’s device. Instagram and Resy return login links opened in a separate browser; the Linux host needs no browser, display, or developer API key. Resy, Expedia, Claude, Airbnb and Bank Accounts also install cloudflared for temporary verification relays.
+The installer sets up Spotify's native Node runtime, then installs `spotify`, `uber`, `instagram`, `resy`, `opentable`, `erewhon`, `instacart`, `expedia`, `amazon`, `claude-chat`, `chatgpt`, `airbnb`, experimental `amex`, Sandbox `bank-accounts` and `markets` (with `charts` for compatibility) in `~/.local/bin`. Add that directory to your shell's `PATH` if needed. Spotify uses native HTTP/WebSocket protocols and needs no Docker or emulator; see its [Linux setup](spotify/docs/headless-linux.md). The other apps reuse the native Node runtime for API commands. Expedia login uses an email code and a temporary verification link opened on the user’s device. Instagram and Resy return login links opened in a separate browser; the Linux host needs no browser, display, or developer API key. Resy, Expedia, Claude, Airbnb and Bank Accounts also install cloudflared for temporary verification relays.
 
-For one app, use `./scripts/setup-linux.sh --uber-only`, `--instagram-only`, `--resy-only`, `--opentable-only`, `--erewhon-only`, `--instacart-only`, `--expedia-only`, `--amazon-only`, `--claude-only`, `--chatgpt-only`, `--airbnb-only`, `--amex-only`, `--bank-accounts-only` or `--charts-only`.
+For one app, use `./scripts/setup-linux.sh --uber-only`, `--instagram-only`, `--resy-only`, `--opentable-only`, `--erewhon-only`, `--instacart-only`, `--expedia-only`, `--amazon-only`, `--claude-only`, `--chatgpt-only`, `--airbnb-only`, `--amex-only`, `--bank-accounts-only` or `--markets-only`.
 
 For an existing Spotify installation, rerun setup and complete the new native `spotify login` pairing. Once native commands work, stop the old desktop container with `spotify/bin/spotify-headless service stop` to reclaim RAM. Its saved profile volume can remain as a recovery copy; native sessions are separate. See the [migration guide](spotify/docs/headless-linux.md#existing-desktop-deployments).
 

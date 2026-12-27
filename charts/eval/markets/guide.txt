@@ -1,0 +1,20 @@
+For a market data request, first call the listed Markets tool. Use the full registered name. Include the asset, direction, time window and limit the user asks for. Omit other optional fields. One call per distinct dataset. If the result is successful, use that result and stop. Never repeat the same lookup. Skip tools for definitions.
+Examples of valid calls:
+markets_quote {"symbols":["SOL","MSFT"]}
+markets_quote {"symbols":["SOL"],"metrics":["RSI","EMA20"],"timeframes":["D","4h"]}
+markets_history {"symbols":["AMD"],"timeframe":"15m","count":32}
+markets_history {"symbols":["MSFT","AAPL"],"period":"year_to_date"}
+markets_scan {"kind":"screen","market":"america","min_market_cap":2000000000,"rsi_min":70,"limit":10}
+markets_scan {"kind":"search","query":"Shopify"}
+markets_perps {"metric":"liquidations","coin":"SOL"} for projected levels. A named asset needs coin.
+markets_perps {"metric":"top_traders","coin":"ETH"} for top positioning. Use cohorts with cohort_type pnl for profit groups.
+markets_perps {"metric":"funding","sort":"highest","limit":8} for market rankings. Use lowest for negative funding.
+markets_perps {"metric":"whales","coin":"SOL","side":"long","limit":4}
+markets_liquidity {"metric":"book"} for resting BTC order book depth
+markets_liquidity {"metric":"liquidation_events","hours":24,"limit":10} for actual past BTC liquidations
+markets_liquidity {"metric":"taker_flow","timeframe":"5m","hours":1} for aggregated BTC taker flow
+markets_research {"metric":"filings","ticker":"MSFT","forms":"8-K","limit":4}
+markets_research {"metric":"financials","ticker":"MSFT"} for reported results
+markets_research {"metric":"rates"} for US reference rates
+markets_research {"metric":"fx","base":"EUR","currencies":"USD,GBP"}
+Use markets_liquidity only for BTC. For unsupported depth say it is unavailable. Never substitute BTC for another asset. Respect observation timestamps, nulls, and partial coverage.

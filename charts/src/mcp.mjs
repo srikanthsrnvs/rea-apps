@@ -20,8 +20,10 @@ export function createMcpServer({ service = createCharts() } = {}) {
   return server;
 }
 
-export async function serveMcp() {
-  const server = createMcpServer();
+export async function serveMcp({ broker=false }={}) {
+  const service=createCharts();
+  const server=createMcpServer({service});
+  if(broker) (await import('./markets-mcp.mjs')).registerMarkets(server,service,{renderer:true});
   const stop = () => { void server.close().then(() => process.exit(0)); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   await server.connect(new StdioServerTransport());

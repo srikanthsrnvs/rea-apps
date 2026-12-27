@@ -14,4 +14,6 @@ fi
 charts_heap=${CHARTS_HEAP_MB:-64}
 case "$charts_heap" in ''|*[!0-9]*) printf '%s\n' 'CHARTS_HEAP_MB must be an integer from 32 to 256.' >&2; exit 1 ;; esac
 [ "$charts_heap" -ge 32 ] && [ "$charts_heap" -le 256 ] || { printf '%s\n' 'CHARTS_HEAP_MB must be 32–256.' >&2; exit 1; }
-exec "$charts_node" --max-old-space-size="$charts_heap" "$workspace/bin/charts" "$@"
+entry=charts
+case "$(basename -- "$0")" in markets|markets-linux) entry=markets ;; esac
+exec "$charts_node" --max-old-space-size="$charts_heap" "$workspace/bin/$entry" "$@"
